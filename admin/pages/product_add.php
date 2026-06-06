@@ -1,0 +1,79 @@
+<?php
+require '../../config/config.php';
+require '../../config/auth.php';
+require_admin();
+
+$categories = $pdo->query("SELECT * FROM categories")->fetchAll();
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $name = $_POST['name'];
+    $price = $_POST['price'];
+    $category_id = $_POST['category_id'] ?: null;
+    $image_class = $_POST['image_class'];
+    $description = $_POST['description'];
+    
+    $image_path = null;
+    if (isset($_FILES['image']) && $_FILES['image']['error'] == 0) {
+        $ext = pathinfo($_FILES['image']['name'], PATHINFO_EXTENSION);
+        $filename = uniqid() . '.' . $ext;
+        if (move_uploaded_file($_FILES['image']['tmp_name'], '../../public/uploads/' . $filename)) {
+            $image_path = 'uploads/' . $filename;
+        }
+    }
+
+    try {
+        $stmt = $pdo->prepare("INSERT INTO products (name, price, category_id, image_class, image, description) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmt->execute([$name, $price, $category_id, $image_class, $image_path, $description]);
+        header('Location: ../index.php');
+        exit;
+    } catch (PDOException $e) { $error = "Error: " . $e->getMessage(); }
+}
+?>
+<?php include '../includes/layout_top.php'; ?>
+  <div class="admin-header">
+    <h1 class="admin-title">Add Product</h1>
+    <a href="../index.php" class="btn-outline">Back to Products</a>
+  </div>
+
+  <div class="admin-form">
+    <?php if(isset($error)): ?>
+        <p style="color: var(--red); font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 1.5rem; border: 1px solid var(--red); padding: 1rem; background: rgba(232,35,42,0.1);"><?= htmlspecialchars($error) ?></p>
+    <?php endif; ?>
+    
+    <form method="POST" enctype="multipart/form-data">
+      <div class="form-group">
+        <label>Product Name</label>
+        <input type="text" name="name" class="form-control" required>
+      </div>
+      <div class="form-group">
+        <label>Price ($)</label>
+        <input type="number" step="0.01" name="price" class="form-control" required>
+      </div>
+      <div class="form-group">
+        <label>Category</label>
+        <select name="category_id" class="form-control">
+            <option value="">-- Select Category --</option>
+            <?php foreach ($categories as $c): ?>
+                <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['name']) ?></option>
+            <?php endforeach; ?>
+        </select>
+      </div>
+      
+      <div class="form-group">
+        <label>Product Image</label>
+        <input type="file" name="image" class="form-control" accept="image/*">
+      </div>
+      <div class="form-group">
+        <label>Image CSS Class (Fallback SVG e.g. prod-bg-1)</label>
+        <input type="text" name="image_class" class="form-control" placeholder="prod-bg-1">
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <textarea name="description" rows="4" class="form-control"></textarea>
+      </div>
+      <div style="margin-top: 2rem;">
+        <button type="submit" class="btn-primary">Save Product</button>
+      </div>
+    </form>
+  </div>
+<?php include '../includes/layout_bottom.php'; ?>
